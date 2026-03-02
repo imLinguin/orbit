@@ -34,5 +34,6 @@ configure_file(
     output: 'VK_LAYER_HEROIC_orbit_@0@.json'.format(host_machine.cpu_family()),
     configuration: config_data,
     install_dir: join_paths(get_option('datadir'), 'vulkan', 'implicit_layer.d'),
-    install: true
+    install: true,
+    install_tag: 'runtime'
 )

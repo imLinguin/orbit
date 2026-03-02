@@ -1,6 +1,6 @@
 # Orbit
 
-Officially Unofficial Galaxy™ Overlay renderer for Linux(™)
+Officially Unofficial Galaxy Overlay renderer for Linux(™)
 
 
 

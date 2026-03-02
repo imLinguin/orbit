@@ -22,22 +22,18 @@ extern "C" ORBIT_PUBLIC VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL orbitGetDeviceP
     const char*                                 pName);
 
 
-struct orbitInstanceData{
+typedef struct {
     VkInstance instance;
     orbitInstanceDispatchTable vtable;
 
-    orbitInstanceData(const orbitInstanceData&) = delete;
-    void operator=(const orbitInstanceData&) = delete;
-};
+} orbitInstanceData;
 
-struct orbitDeviceData{
+typedef struct {
     VkDevice device;
     orbitInstanceData* instance;
     orbitDeviceDispatchTable vtable;
 
-    orbitDeviceData(const orbitDeviceData&) = delete;
-    void operator=(const orbitDeviceData&) = delete;
-};
+} orbitDeviceData;
 
 
 std::mutex map_lock;
