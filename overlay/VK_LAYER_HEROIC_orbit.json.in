@@ -1,0 +1,20 @@
+{
+    "file_format_version": "1.0.0",
+    "layer": {
+        "name": "VK_LAYER_HEROIC_orbit_@arch@",
+        "type": "GLOBAL",
+        "api_version": "1.3.0",
+        "library_path": "@orbit_lib_dir@/liborbit.so",
+        "description": "GOG Galaxy Overlay renderer for Linux",
+        "functions": {
+            "vkGetInstanceProcAddr": "orbitGetInstanceProcAddr",
+            "vkGetDeviceProcAddr": "orbitGetDeviceProcAddr",
+        },
+        "enable_environment": {
+            "HEROIC_GALAXY_OVERLAY": "1"
+        },
+        "disable_environment": {
+            "DISABLE_HEROIC_GALAXY_OVERLAY": "1"
+        }
+    }
+}
