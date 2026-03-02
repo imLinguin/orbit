@@ -6,9 +6,10 @@
         "api_version": "1.3.0",
         "library_path": "@orbit_lib_dir@/liborbit.so",
         "description": "GOG Galaxy Overlay renderer for Linux",
+        "implementation_version": "1",
         "functions": {
             "vkGetInstanceProcAddr": "orbitGetInstanceProcAddr",
-            "vkGetDeviceProcAddr": "orbitGetDeviceProcAddr",
+            "vkGetDeviceProcAddr": "orbitGetDeviceProcAddr"
         },
         "enable_environment": {
             "HEROIC_GALAXY_OVERLAY": "1"

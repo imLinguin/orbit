@@ -1,4 +1,5 @@
 #include <cstring>
+#include <iostream>
 #include <cassert>
 #include <string>
 #include <mutex>
@@ -129,7 +130,6 @@ static VkResult orbitCreateDevice(
     }
     assert(chain_info);
     assert(chain_info->u.pLayerInfo);
-
     PFN_vkGetInstanceProcAddr nextGetInstanceProcAddr = chain_info->u.pLayerInfo->pfnNextGetInstanceProcAddr;
     PFN_vkGetDeviceProcAddr nextGetDeviceProcAddr = chain_info->u.pLayerInfo->pfnNextGetDeviceProcAddr;
     PFN_vkCreateDevice nextCreateDevice = (PFN_vkCreateDevice)nextGetInstanceProcAddr(instance_data->instance, "vkCreateDevice");
@@ -167,6 +167,7 @@ static const struct {
 
     { "vkCreateInstance", (void *)orbitCreateInstance },
     { "vkDestroyInstance", (void *)orbitDestroyInstance },
+
     { "vkCreateDevice", (void *)orbitCreateDevice },
     { "vkDestroyDevice", (void *)orbitDestroyDevice },
 };

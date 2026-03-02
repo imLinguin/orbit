@@ -6,10 +6,12 @@ orbitInstanceDispatchTable fillInstanceDispatchTable(PFN_vkGetInstanceProcAddr q
     table.GetInstanceProcAddr = query;
     table.EnumeratePhysicalDevices = (PFN_vkEnumeratePhysicalDevices)query(instance, "vkEnumeratePhysicalDevices");
     table.DestroyInstance = (PFN_vkDestroyInstance)query(instance, "vkDestroyInstance");
+    return table;
 }
 orbitDeviceDispatchTable fillDeviceDispatchTable(PFN_vkGetDeviceProcAddr query, VkDevice device) {
     orbitDeviceDispatchTable table;
 
     table.GetDeviceProcAddr = query;
     table.DestroyDevice = (PFN_vkDestroyDevice)query(device, "vkDestroyDevice");
+    return table;
 }
