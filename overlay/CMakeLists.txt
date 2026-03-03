@@ -3,9 +3,7 @@ include(GNUInstallDirs)
 
 set(OVERLAY_SRCS
         overlay.cpp
-        overlay.h
-        ipc.cpp
-        ipc.h)
+        overlay.h)
 
 set(VULKAN_SRCS
         vulkan_dispatch.cpp
@@ -16,7 +14,7 @@ set(OPENGL_SRCS
         opengl.cpp
         opengl.h)
 
-add_library(orbit_static STATIC ${OVERLAY_SRCS})
+add_library(orbit_static STATIC ${COMMON_SRCS} ${OVERLAY_SRCS})
 
 add_library(orbit SHARED ${VULKAN_SRCS})
 add_library(orbit_gl SHARED ${OPENGL_SRCS})

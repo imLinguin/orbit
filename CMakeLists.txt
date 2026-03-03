@@ -47,6 +47,11 @@ include(DownloadCEF)
 DownloadCEF("${CEF_PLATFORM}" "${CEF_CHANNEL}" "${CEF_VERSION}" "${CMAKE_SOURCE_DIR}/third_party/cef")
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CEF_ROOT}/cmake")
 
+include_directories(${CMAKE_SOURCE_DIR})
+
+set(COMMON_SRCS
+        ${CMAKE_SOURCE_DIR}/common/ipc.cpp
+        ${CMAKE_SOURCE_DIR}/common/ipc.h)
 
 add_subdirectory(renderer)
 add_subdirectory(overlay)

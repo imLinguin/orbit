@@ -85,7 +85,7 @@ int read_fd(int sock, int *fd, void *data, size_t data_len) {
 
     struct cmsghdr *cmsg = CMSG_FIRSTHDR(&msg);
 
-    memmove(fd, CMSG_DATA(cmsg), sizeof(fd));
+    memmove(fd, CMSG_DATA(cmsg), sizeof(*fd));
     return 0;
 }
 

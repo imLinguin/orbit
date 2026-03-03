@@ -10,7 +10,7 @@
 #include <vulkan/vk_layer.h>
 
 #include "vulkan_dispatch.h"
-#include "ipc.h"
+#include "common/ipc.h"
 
 #define ORBIT_PUBLIC __attribute__ ((visibility ("default")))
 
@@ -276,6 +276,8 @@ static VkResult orbitQueuePresentKHR(
     orbitQueueData *queue_data = (orbitQueueData*)orbit_vk_map_get((uint64_t)queue);
 
     // Record our command buffers if needed
+    int fd;
+    read_fd(ipc_socket, &fd, nullptr, 0);
 
     return queue_data->device->vtable.QueuePresentKHR(queue, pPresentInfo);
 }

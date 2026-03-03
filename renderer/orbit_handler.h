@@ -3,9 +3,12 @@
 #include "include/cef_client.h"
 
 class OrbitHandler : public CefClient, public CefDisplayHandler, public CefLifeSpanHandler, public CefRenderHandler {
+
+    int sock = -1;
+
 public:
     OrbitHandler();
-
+    ~OrbitHandler();
     static OrbitHandler *GetInstance();
 
     CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
