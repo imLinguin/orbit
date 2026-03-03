@@ -10,6 +10,7 @@
 #include <vulkan/vk_layer.h>
 
 #include "vulkan_dispatch.h"
+#include "ipc.h"
 
 #define ORBIT_PUBLIC __attribute__ ((visibility ("default")))
 
@@ -22,22 +23,47 @@ extern "C" ORBIT_PUBLIC VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL orbitGetDeviceP
     const char*                                 pName);
 
 
-typedef struct {
+typedef struct orbitInstanceData {
     VkInstance instance;
     orbitInstanceDispatchTable vtable;
+    orbitPhysicalDeviceDispatchTable pdvtable;
 
 } orbitInstanceData;
 
-typedef struct {
+struct orbitQueueData;
+typedef struct orbitDeviceData {
+    PFN_vkSetDeviceLoaderData SetLoaderData;
+
     VkDevice device;
+    VkPhysicalDevice physicalDevice;
     orbitInstanceData* instance;
     orbitDeviceDispatchTable vtable;
 
+    orbitQueueData* graphicsQueue;
+    std::vector<orbitQueueData *> queues;
 } orbitDeviceData;
+
+typedef struct orbitQueueData {
+    orbitDeviceData *device;
+    VkQueue queue;
+    VkQueueFlags flags;
+
+    uint32_t index;
+} orbitQueueData;
+
+
+typedef struct orbitSwapchainData {
+    orbitDeviceData *device;
+    VkSwapchainKHR swapchain;
+
+    VkExtent2D extent;
+} orbitSwapchainData;
 
 
 std::mutex map_lock;
 std::unordered_map<uint64_t, void *> object_map;
+const char* SOCKET = "/tmp/orbit_vulkan_layer.sock";
+int ipc_socket = -1;
 
 static void orbit_vk_map_add(uint64_t ptr, void* obj) {
     std::lock_guard<std::mutex> lock(map_lock);
@@ -54,7 +80,6 @@ static void orbit_vk_map_erase(uint64_t ptr) {
     object_map.erase(ptr);
 }
 
-
 static void orbit_vk_map_physical_devices(orbitInstanceData* data, bool unmap) {
     uint32_t count = 0;
     data->vtable.EnumeratePhysicalDevices(data->instance, &count, nullptr);
@@ -66,7 +91,41 @@ static void orbit_vk_map_physical_devices(orbitInstanceData* data, bool unmap) {
         if (unmap) orbit_vk_map_erase((uint64_t)physicalDevices[i]);
         else orbit_vk_map_add((uint64_t)physicalDevices[i], data);
     }
-} 
+}
+
+static void orbit_map_device_queues(orbitDeviceData* data, const VkDeviceCreateInfo *pCreateInfo) {
+    uint32_t queues = 0;
+    for (uint32_t i = 0; i < pCreateInfo->queueCreateInfoCount; i++) {
+        queues += pCreateInfo->pQueueCreateInfos[i].queueCount;
+    }
+    data->queues.resize(queues);
+
+    orbitInstanceData *instanceData = data->instance;
+    uint32_t propsCount = 0;
+    instanceData->pdvtable.GetPhysicalDeviceQueueFamilyProperties(data->physicalDevice, &propsCount, nullptr);
+    std::vector<VkQueueFamilyProperties> props(propsCount);
+    instanceData->pdvtable.GetPhysicalDeviceQueueFamilyProperties(data->physicalDevice, &propsCount, props.data());
+
+    uint32_t queueIndex = 0;
+    for (uint32_t i = 0; i < pCreateInfo->queueCreateInfoCount; i++) {
+        for (uint32_t j = 0; j < pCreateInfo->pQueueCreateInfos[i].queueCount; j++) {
+            VkQueue queue;
+            data->vtable.GetDeviceQueue(data->device, pCreateInfo->pQueueCreateInfos[i].queueFamilyIndex, j, &queue);
+
+            data->SetLoaderData(data->device, queue);
+            auto *queueData = new orbitQueueData{
+                data,
+                queue,
+                props[pCreateInfo->pQueueCreateInfos[i].queueFamilyIndex].queueFlags,
+                pCreateInfo->pQueueCreateInfos[i].queueFamilyIndex
+            };
+            if (queueData->flags & VK_QUEUE_GRAPHICS_BIT)
+                data->graphicsQueue = queueData;
+            data->queues[queueIndex++] = queueData;
+            orbit_vk_map_add((uint64_t)queueData->queue, queueData);
+        }
+    }
+}
 
 static VkResult orbitCreateInstance(
     const VkInstanceCreateInfo*                 pCreateInfo,
@@ -93,9 +152,12 @@ static VkResult orbitCreateInstance(
     if (result != VK_SUCCESS) return result;
 
     orbitInstanceDispatchTable table = fillInstanceDispatchTable(nextGetInstanceProcAddr, *pInstance);
-    orbitInstanceData *data = new orbitInstanceData{*pInstance, table};
+    orbitPhysicalDeviceDispatchTable pTable = fillPhysicalDeviceDispatchTable(nextGetInstanceProcAddr, *pInstance);
+    orbitInstanceData *data = new orbitInstanceData{*pInstance, table, pTable};
     orbit_vk_map_add((uint64_t)(*pInstance), data);
     orbit_vk_map_physical_devices(data, false);
+
+    ipc_socket = create_socket(SOCKET);
 
     return result;
 }
@@ -108,6 +170,8 @@ static void orbitDestroyInstance(
     orbit_vk_map_physical_devices(data, true);
     data->vtable.DestroyInstance(instance, pAllocator);
     orbit_vk_map_erase((uint64_t)(instance));
+    close_socket(ipc_socket);
+
     delete data;
 }
 
@@ -138,9 +202,18 @@ static VkResult orbitCreateDevice(
     VkResult result = nextCreateDevice(physicalDevice, pCreateInfo, pAllocator, pDevice);
     if (result != VK_SUCCESS) return result;
 
+    VkLayerDeviceCreateInfo *load_data_info = nullptr;
+    for (VkBaseOutStructure *i = (VkBaseOutStructure*)pCreateInfo; i; i = i->pNext) {
+        if (i->sType == VK_STRUCTURE_TYPE_LOADER_DEVICE_CREATE_INFO && ((VkLayerDeviceCreateInfo *)i)->function == VK_LOADER_DATA_CALLBACK) {
+            load_data_info = (VkLayerDeviceCreateInfo *)i;
+        }
+    }
+
     orbitDeviceDispatchTable table = fillDeviceDispatchTable(nextGetDeviceProcAddr, *pDevice);
-    orbitDeviceData *data = new orbitDeviceData{*pDevice, instance_data, table};
+    orbitDeviceData *data = new orbitDeviceData{load_data_info->u.pfnSetDeviceLoaderData, *pDevice, physicalDevice, instance_data, table, nullptr, {}};
     orbit_vk_map_add(((uint64_t)data->device), data);
+
+    orbit_map_device_queues(data, pCreateInfo);
 
     return result;
 }
@@ -149,9 +222,62 @@ static void orbitDestroyDevice(
     VkDevice                                    device,
     const VkAllocationCallbacks*                pAllocator) {
     orbitDeviceData *device_data = (orbitDeviceData*)orbit_vk_map_get((uint64_t)device);
+
+    for (auto queue : device_data->queues) {
+        orbit_vk_map_erase((uint64_t)queue->queue);
+        delete queue;
+    }
+
     device_data->vtable.DestroyDevice(device, pAllocator);
     orbit_vk_map_erase((uint64_t)device);
     delete device_data;
+}
+
+static VkResult orbitCreateSwapchainKHR(
+    VkDevice device,
+    const VkSwapchainCreateInfoKHR* pCreateInfo,
+    const VkAllocationCallbacks* pAllocator,
+    VkSwapchainKHR* pSwapchain) {
+
+    orbitDeviceData *device_data = (orbitDeviceData*)orbit_vk_map_get((uint64_t)device);
+
+    // Query swapchain info like size
+
+    VkResult result = device_data->vtable.CreateSwapchainKHR(device, pCreateInfo, pAllocator, pSwapchain);
+    if (result != VK_SUCCESS) return result;
+
+    // Send event to CEF on resize
+    auto *swapchain_data = new orbitSwapchainData{device_data, *pSwapchain, pCreateInfo->imageExtent};
+    orbit_vk_map_add((uint64_t)swapchain_data->swapchain, swapchain_data);
+
+    return result;
+}
+
+static void orbitDestroySwapchainKHR(
+    VkDevice device,
+    VkSwapchainKHR swapchain,
+    const VkAllocationCallbacks* pAllocator) {
+
+    if (swapchain == VK_NULL_HANDLE) {
+        orbitDeviceData *device_data = (orbitDeviceData*)orbit_vk_map_get((uint64_t)device);
+        device_data->vtable.DestroySwapchainKHR(device, swapchain, pAllocator);
+        return;
+    }
+
+    auto *swapchain_data = (orbitSwapchainData*)orbit_vk_map_get((uint64_t)swapchain);
+    swapchain_data->device->vtable.DestroySwapchainKHR(device, swapchain, pAllocator);
+    orbit_vk_map_erase((uint64_t)swapchain);
+    delete swapchain_data;
+}
+
+static VkResult orbitQueuePresentKHR(
+    VkQueue queue,
+    const VkPresentInfoKHR* pPresentInfo) {
+    orbitQueueData *queue_data = (orbitQueueData*)orbit_vk_map_get((uint64_t)queue);
+
+    // Record our command buffers if needed
+
+    return queue_data->device->vtable.QueuePresentKHR(queue, pPresentInfo);
 }
 
 static const struct {
@@ -166,6 +292,11 @@ static const struct {
 
     { "vkCreateDevice", (void *)orbitCreateDevice },
     { "vkDestroyDevice", (void *)orbitDestroyDevice },
+
+    { "vkCreateSwapchainKHR", (void*)orbitCreateSwapchainKHR },
+    { "vkDestroySwapchainKHR", (void*)orbitDestroySwapchainKHR },
+    { "vkQueuePresentKHR", (void*)orbitQueuePresentKHR },
+
 };
 
 static void *lookup_function(const char *name) {
@@ -185,10 +316,10 @@ extern "C" ORBIT_PUBLIC VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL orbitGetInstanc
     void* ptr = lookup_function(pName);
     if (ptr) return reinterpret_cast<PFN_vkVoidFunction>(ptr);
     
-    if (instance == NULL) return NULL;
+    if (instance == nullptr) return nullptr;
 
     orbitInstanceData *data = (orbitInstanceData*)orbit_vk_map_get((uint64_t)instance);
-    if(data->vtable.GetInstanceProcAddr == NULL) return NULL;
+    if(data->vtable.GetInstanceProcAddr == nullptr) return nullptr;
     return data->vtable.GetInstanceProcAddr(instance, pName);
 }
 
@@ -199,10 +330,10 @@ extern "C" ORBIT_PUBLIC VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL orbitGetDeviceP
     void* ptr = lookup_function(pName);
     if (ptr) return reinterpret_cast<PFN_vkVoidFunction>(ptr);
     
-    if (device == NULL) return NULL;
+    if (device == nullptr) return nullptr;
 
     orbitDeviceData *data = (orbitDeviceData*)orbit_vk_map_get((uint64_t)device);
-    if(data->vtable.GetDeviceProcAddr == NULL) return NULL;
+    if(data->vtable.GetDeviceProcAddr == nullptr) return nullptr;
     return data->vtable.GetDeviceProcAddr(device, pName);
 
 }

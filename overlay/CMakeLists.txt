@@ -1,9 +1,20 @@
 find_package(VulkanHeaders REQUIRED)
 include(GNUInstallDirs)
 
-set(OVERLAY_SRCS overlay.cpp overlay.h)
-set(VULKAN_SRCS  vulkan_dispatch.cpp vulkan_dispatch.h vulkan.cpp)
-set(OPENGL_SRCS  opengl.cpp opengl.h)
+set(OVERLAY_SRCS
+        overlay.cpp
+        overlay.h
+        ipc.cpp
+        ipc.h)
+
+set(VULKAN_SRCS
+        vulkan_dispatch.cpp
+        vulkan_dispatch.h
+        vulkan.cpp)
+
+set(OPENGL_SRCS
+        opengl.cpp
+        opengl.h)
 
 add_library(orbit_static STATIC ${OVERLAY_SRCS})
 

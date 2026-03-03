@@ -16,6 +16,8 @@ void OrbitApp::OnContextInitialized() {
     std::string url = "https://google.com";
     CefBrowserSettings browserSettings;
     CefWindowInfo windowInfo;
+    windowInfo.shared_texture_enabled = 1;
+    windowInfo.windowless_rendering_enabled = 1;
     windowInfo.SetAsWindowless(0);
 
     CefBrowserHost::CreateBrowser(windowInfo, handler, url, browserSettings,
