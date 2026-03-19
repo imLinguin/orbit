@@ -8,3 +8,4 @@ crate-type = ["cdylib"]
 
 [dependencies]
 ash = "0.38.0"
+dashmap = "6.1.0"

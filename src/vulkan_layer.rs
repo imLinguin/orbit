@@ -1,25 +1,22 @@
 use ash::vk::{self, PFN_vkVoidFunction};
 use std::ffi::{CStr, c_char};
-use std::ptr;
 
 mod dispatch;
 mod functions;
+mod shaders;
 mod structs;
 mod utils;
-use structs::{NegotiateLayerInterface, NegotiateLayerStructType};
+use structs::NegotiateLayerInterface;
 
 #[unsafe(no_mangle)]
-unsafe extern "system" fn orbit_NegotiateLoaderLayerInterfaceVersion(
+unsafe extern "system" fn orbit_negotiate_loader_layer_interface_version(
     version_struct: *mut NegotiateLayerInterface,
 ) -> vk::Result {
     let version = unsafe { version_struct.as_mut() }.unwrap();
 
-    version.s_type = NegotiateLayerStructType::INTERFACE_STRUCT;
-    version.p_next = ptr::null_mut();
     version.loader_layer_interface_version = 2;
     version.vk_get_instance_proc_addr = Some(orbit_get_instance_proc_addr);
-    version.vk_get_device_proc_addr = None;
-    version.vk_get_physical_device_proc_addr = None;
+    version.vk_get_device_proc_addr = Some(orbit_get_device_proc_addr);
 
     vk::Result::SUCCESS
 }
@@ -33,7 +30,10 @@ unsafe extern "system" fn orbit_get_instance_proc_addr(
     loop {
         let pfn: *const () = match name.to_bytes() {
             b"vkGetInstanceProcAddr" => orbit_get_instance_proc_addr as _,
+            b"vkGetDeviceProcAddr" => orbit_get_device_proc_addr as _,
             b"vkCreateInstance" => functions::orbit_create_instance as _,
+            b"vkCreateDevice" => functions::orbit_create_device as _,
+            b"vkDestroyDevice" => functions::orbit_destroy_device as _,
             _ => break,
         };
         return unsafe { std::mem::transmute(pfn) };
@@ -44,3 +44,24 @@ unsafe extern "system" fn orbit_get_instance_proc_addr(
     unsafe { gipa(instance, p_name) }
 }
 const _: vk::PFN_vkGetInstanceProcAddr = orbit_get_instance_proc_addr;
+
+unsafe extern "system" fn orbit_get_device_proc_addr(
+    device: vk::Device,
+    p_name: *const c_char,
+) -> PFN_vkVoidFunction {
+    let name = unsafe { CStr::from_ptr(p_name) };
+    loop {
+        let pfn: *const () = match name.to_bytes() {
+            b"vkGetDeviceProcAddr" => orbit_get_device_proc_addr as _,
+            b"vkCreateDevice" => functions::orbit_create_device as _,
+            b"vkDestroyDevice" => functions::orbit_destroy_device as _,
+            _ => break,
+        };
+        return unsafe { std::mem::transmute(pfn) };
+    }
+
+    let gdpa = dispatch::GDPA.get()?;
+    unsafe { gdpa(device, p_name) }
+}
+
+const _: vk::PFN_vkGetDeviceProcAddr = orbit_get_device_proc_addr;

@@ -3,7 +3,6 @@
 use ash::vk;
 use std::os::raw::c_void;
 
-
 type PFN_vkSetInstanceLoaderData =
     unsafe extern "system" fn(instance: vk::Instance, object: *const c_void) -> vk::Result;
 type PFN_vkSetDeviceLoaderData =
@@ -42,7 +41,7 @@ pub struct NegotiateLayerInterface {
 }
 
 #[repr(transparent)]
-#[derive(PartialEq, Eq)]
+#[derive(PartialEq, Eq, Clone, Copy)]
 pub struct LayerFunction(pub i32);
 impl LayerFunction {
     pub const LAYER_LINK_INFO: Self = Self(0);
@@ -66,6 +65,13 @@ pub struct LayerInstanceLink {
 }
 
 #[repr(C)]
+pub struct LayerDeviceLink {
+pub p_next: *const LayerDeviceLink,
+    pub pfn_next_get_instance_proc_addr: Option<vk::PFN_vkGetInstanceProcAddr>,
+    pub pfn_next_get_device_proc_addr: Option<vk::PFN_vkGetDeviceProcAddr>,
+}
+
+#[repr(C)]
 #[derive(Clone, Copy)]
 pub struct LayerDeviceFunctions {
     pub pfn_layer_create_device: PFN_vkLayerCreateDevice,
@@ -86,4 +92,57 @@ pub struct LayerInstanceCreateInfo {
     pub p_next: *const c_void,
     pub function: LayerFunction,
     pub u: LayerInstanceCreateInfoU,
+}
+
+#[repr(C)]
+pub union LayerDeviceCreateInfoU {
+    pub p_layer_info: *const LayerDeviceLink,
+    pub pfn_set_device_loader_data: PFN_vkSetDeviceLoaderData,
+}
+
+#[repr(C)]
+pub struct LayerDeviceCreateInfo {
+    pub s_type: vk::StructureType,
+    pub p_next: *const c_void,
+    pub function: LayerFunction,
+    pub u: LayerDeviceCreateInfoU,
+}
+
+pub trait LayerCreateInfo {
+    const STRUCTURE_TYPE: vk::StructureType;
+    fn s_type(&self) -> vk::StructureType;
+    fn p_next(&self) -> *const c_void;
+    fn function(&self) -> LayerFunction;
+}
+
+impl LayerCreateInfo for LayerDeviceCreateInfo {
+    const STRUCTURE_TYPE: vk::StructureType = vk::StructureType::LOADER_DEVICE_CREATE_INFO;
+
+    fn s_type(&self) -> vk::StructureType {
+        self.s_type
+    }
+
+    fn p_next(&self) -> *const c_void {
+        self.p_next
+    }
+
+    fn function(&self) -> LayerFunction {
+        self.function
+    }
+}
+
+impl LayerCreateInfo for LayerInstanceCreateInfo {
+    const STRUCTURE_TYPE: vk::StructureType = vk::StructureType::LOADER_INSTANCE_CREATE_INFO;
+
+    fn s_type(&self) -> vk::StructureType {
+        self.s_type
+    }
+
+    fn p_next(&self) -> *const c_void {
+        self.p_next
+    }
+
+    fn function(&self) -> LayerFunction {
+        self.function
+    }
 }

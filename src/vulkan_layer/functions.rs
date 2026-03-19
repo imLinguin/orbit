@@ -1,5 +1,5 @@
-pub mod instance;
-pub mod device;
+mod instance;
+mod device;
 
 pub use instance::*;
 pub use device::*;
