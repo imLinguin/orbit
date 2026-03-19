@@ -1,20 +1,37 @@
 find_package(VulkanHeaders REQUIRED)
+find_program(GLSLANG NAMES glslang glslangValidator REQUIRED)
 include(GNUInstallDirs)
 
+set(SHADERS overlay.vert overlay.frag)
+
 set(OVERLAY_SRCS
+        ${COMMON_SRCS}
         overlay.cpp
         overlay.h)
 
 set(VULKAN_SRCS
         vulkan_dispatch.cpp
         vulkan_dispatch.h
-        vulkan.cpp)
+        vulkan.cpp
+        shaders.h)
 
 set(OPENGL_SRCS
         opengl.cpp
         opengl.h)
 
-add_library(orbit_static STATIC ${COMMON_SRCS} ${OVERLAY_SRCS})
+foreach(SHADER ${SHADERS})
+    set(SRC ${CMAKE_CURRENT_SOURCE_DIR}/${SHADER})
+    set(OUT ${CMAKE_CURRENT_SOURCE_DIR}/${SHADER}.spv.h)
+    add_custom_command(
+            OUTPUT ${OUT}
+            COMMAND ${GLSLANG} -V -x ${SRC} -o ${OUT}
+            DEPENDS ${SRC}
+            COMMENT "Compiling shader ${SHADER}"
+    )
+    list(APPEND OVERLAY_SRCS ${OUT})
+endforeach ()
+
+add_library(orbit_static STATIC ${OVERLAY_SRCS})
 
 add_library(orbit SHARED ${VULKAN_SRCS})
 add_library(orbit_gl SHARED ${OPENGL_SRCS})

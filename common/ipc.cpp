@@ -4,8 +4,10 @@
 #include <unistd.h>
 #include "ipc.h"
 
+#include <vector>
+
 int create_socket(const char *socket_path) {
-    int sock = socket(AF_UNIX, SOCK_STREAM, 0);
+    int sock = socket(AF_UNIX, SOCK_DGRAM, 0);
     if (sock < 0) {
         return -1;
     }
@@ -43,35 +45,33 @@ int connect_socket(int sock, const char *socket_path) {
     return sock;
 }
 
+bool write_fds(int sock, size_t fd_count, const int *fds, size_t data_len, void *data) {
+    msghdr msg{nullptr};
+    char ancillary_buffer[256];
 
-int write_fd(int sock, int fd, void *data, size_t data_len) {
-    struct msghdr msg = {0};
-    char buf[CMSG_SPACE(sizeof(fd))];
-    memset(buf, '\0', sizeof(buf));
-
-    struct iovec io = {.iov_base = data, .iov_len = data_len};
-
+    iovec io = {.iov_base = data, .iov_len = data_len};
     msg.msg_iov = &io;
     msg.msg_iovlen = 1;
-    msg.msg_control = buf;
-    msg.msg_controllen = sizeof(buf);
+    msg.msg_control = ancillary_buffer;
+    msg.msg_controllen = sizeof(ancillary_buffer);
 
-    struct cmsghdr *cmsg = CMSG_FIRSTHDR(&msg);
+    cmsghdr *cmsg = CMSG_FIRSTHDR(&msg);
     cmsg->cmsg_level = SOL_SOCKET;
     cmsg->cmsg_type = SCM_RIGHTS;
-    cmsg->cmsg_len = CMSG_LEN(sizeof(fd));
+    cmsg->cmsg_len = CMSG_LEN(fd_count * sizeof(int));
 
-    memmove(CMSG_DATA(cmsg), &fd, sizeof(fd));
+    memmove(CMSG_DATA(cmsg), fds, fd_count * sizeof(int));
 
-    msg.msg_controllen = CMSG_SPACE(sizeof(fd));
+    msg.msg_controllen = CMSG_SPACE(fd_count * sizeof(int));
 
-    return sendmsg(sock, &msg, 0);
+    return sendmsg(sock, &msg, 0) >= 0;
 }
 
-int read_fd(int sock, int *fd, void *data, size_t data_len) {
-    struct msghdr msg = {0};
 
-    struct iovec io = {.iov_base = data, .iov_len = data_len};
+bool read_fds(int sock, size_t fd_count, int *fds, size_t data_len, void *data) {
+    msghdr msg{nullptr};
+
+    iovec io = {.iov_base = data, .iov_len = data_len};
     msg.msg_iov = &io;
     msg.msg_iovlen = 1;
 
@@ -80,13 +80,13 @@ int read_fd(int sock, int *fd, void *data, size_t data_len) {
     msg.msg_controllen = sizeof(c_buffer);
 
     if (recvmsg(sock, &msg, 0) < 0) {
-        return -1;
+        return false;
     }
 
-    struct cmsghdr *cmsg = CMSG_FIRSTHDR(&msg);
+    cmsghdr *cmsg = CMSG_FIRSTHDR(&msg);
+    memmove(fds, CMSG_DATA(cmsg), fd_count * sizeof(int));
 
-    memmove(fd, CMSG_DATA(cmsg), sizeof(*fd));
-    return 0;
+    return true;
 }
 
 void close_socket(int sock) {

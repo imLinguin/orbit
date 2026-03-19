@@ -13,7 +13,6 @@ orbitPhysicalDeviceDispatchTable fillPhysicalDeviceDispatchTable(PFN_vkGetInstan
     orbitPhysicalDeviceDispatchTable table;
 
     table.GetPhysicalDeviceQueueFamilyProperties = (PFN_vkGetPhysicalDeviceQueueFamilyProperties)query(instance, "vkGetPhysicalDeviceQueueFamilyProperties");
-
     return table;
 }
 
@@ -26,6 +25,13 @@ orbitDeviceDispatchTable fillDeviceDispatchTable(PFN_vkGetDeviceProcAddr query, 
     table.DestroySwapchainKHR = (PFN_vkDestroySwapchainKHR)query(device, "vkDestroySwapchainKHR");
     table.GetDeviceQueue = (PFN_vkGetDeviceQueue)query(device, "vkGetDeviceQueue");
     table.QueuePresentKHR = (PFN_vkQueuePresentKHR)query(device, "vkQueuePresentKHR");
+    table.CreateImage = (PFN_vkCreateImage)query(device, "vkCreateImage");
+    table.DestroyImage = (PFN_vkDestroyImage)query(device, "vkDestroyImage");
+    table.GetMemoryFdPropertiesKHR = (PFN_vkGetMemoryFdPropertiesKHR)query(device, "vkGetMemoryFdPropertiesKHR");
+    table.AllocateMemory = (PFN_vkAllocateMemory)query(device, "vkAllocateMemory");
+    table.FreeMemory = (PFN_vkFreeMemory)query(device, "vkFreeMemory");
+    table.BindImageMemory = (PFN_vkBindImageMemory)query(device, "vkBindImageMemory");
+    table.CreateShaderModule = (PFN_vkCreateShaderModule)query(device, "vkCreateShaderModule");
 
     return table;
 }

@@ -15,6 +15,13 @@ typedef struct orbitDeviceDispatchTable {
     PFN_vkGetDeviceQueue GetDeviceQueue;
     PFN_vkQueuePresentKHR QueuePresentKHR;
     PFN_vkDestroySwapchainKHR DestroySwapchainKHR;
+    PFN_vkCreateImage CreateImage;
+    PFN_vkDestroyImage DestroyImage;
+    PFN_vkGetMemoryFdPropertiesKHR GetMemoryFdPropertiesKHR;
+    PFN_vkAllocateMemory AllocateMemory;
+    PFN_vkFreeMemory FreeMemory;
+    PFN_vkBindImageMemory BindImageMemory;
+    PFN_vkCreateShaderModule CreateShaderModule;
 } orbitDeviceDispatchTable;
 
 typedef struct orbitPhysicalDeviceDispatchTable {
