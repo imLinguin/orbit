@@ -57,6 +57,8 @@ pub unsafe extern "system" fn orbit_create_instance(
 
     // Init ash dispatch wrapper
     let ash_instance = unsafe { ash::Instance::load(entry.static_fn(), *p_instance) };
+    let ash_khr_surface = ash::khr::surface::Instance::new(&entry, &ash_instance);
+    let ash_wayland_surface = ash::khr::wayland_surface::Instance::new(&entry, &ash_instance);
     // Store physical devices mapping
     let physical_map = dashmap::DashMap::new();
     let physical_devices = unsafe { ash_instance.enumerate_physical_devices() }.unwrap();
@@ -97,7 +99,14 @@ pub unsafe extern "system" fn orbit_create_instance(
 
     let instance_map =
         unsafe { &*dispatch::ASH_INSTANCE_MAP.load(std::sync::atomic::Ordering::Acquire) };
-    instance_map.insert(unsafe { *p_instance }, ash_instance);
+    instance_map.insert(
+        unsafe { *p_instance },
+        dispatch::InstanceData {
+            ash_instance,
+            surface_instance: ash_khr_surface,
+            ash_wayland_surface,
+        },
+    );
 
     dispatch::PHYSICAL_DEVICE_TO_INSTANCE.store(
         Box::into_raw(Box::new(physical_map)),

@@ -39,7 +39,7 @@ fn compile_shader(src_dir: &Path, out_dir: &Path, src_name: &str, out_name: &str
     let status = Command::new(&glslc)
         .args([
             "-O",                     // optimise
-            "--target-env=vulkan1.2", // Vulkan target — adjust if needed
+            "--target-env=vulkan1.0", // Vulkan target — adjust if needed
             src_path.to_str().unwrap(),
             "-o",
             out_path.to_str().unwrap(),

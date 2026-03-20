@@ -67,15 +67,20 @@ pub unsafe extern "system" fn orbit_create_device(
 
     let instance_map =
         unsafe { &*dispatch::ASH_INSTANCE_MAP.load(std::sync::atomic::Ordering::Acquire) };
-    let ash_instance = instance_map
+    let instance_data = instance_map
         .get(&*instance)
         .expect("No ash instance for Vulkan instance");
 
-    let ash_device = unsafe { ash::Device::load(ash_instance.fp_v1_0(), *p_device) };
-    let ash_swapchain_device = ash::khr::swapchain::Device::new(&ash_instance, &ash_device);
+    let ash_device = unsafe { ash::Device::load(instance_data.ash_instance.fp_v1_0(), *p_device) };
+    let ash_swapchain_device =
+        ash::khr::swapchain::Device::new(&instance_data.ash_instance, &ash_device);
 
     let createinfo = unsafe { p_create_info.read() };
-    let properties = unsafe { ash_instance.get_physical_device_queue_family_properties(gpu) };
+    let properties = unsafe {
+        instance_data
+            .ash_instance
+            .get_physical_device_queue_family_properties(gpu)
+    };
 
     let queue_create_infos = unsafe {
         std::slice::from_raw_parts(

@@ -69,7 +69,7 @@ pub struct LayerInstanceLink {
 
 #[repr(C)]
 pub struct LayerDeviceLink {
-pub p_next: *const LayerDeviceLink,
+    pub p_next: *const LayerDeviceLink,
     pub pfn_next_get_instance_proc_addr: Option<vk::PFN_vkGetInstanceProcAddr>,
     pub pfn_next_get_device_proc_addr: Option<vk::PFN_vkGetDeviceProcAddr>,
 }

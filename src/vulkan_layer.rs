@@ -34,6 +34,8 @@ unsafe extern "system" fn orbit_get_instance_proc_addr(
             b"vkCreateInstance" => functions::orbit_create_instance as _,
             b"vkCreateDevice" => functions::orbit_create_device as _,
             b"vkDestroyDevice" => functions::orbit_destroy_device as _,
+            #[cfg(feature = "wayland")]
+            b"vkCreateWaylandSurfaceKHR" => functions::orbit_create_wayland_surface as _,
             _ => break,
         };
         return unsafe { std::mem::transmute(pfn) };

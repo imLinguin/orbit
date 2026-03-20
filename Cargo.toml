@@ -6,6 +6,11 @@ edition = "2024"
 [lib]
 crate-type = ["cdylib"]
 
+[features]
+default = ["wayland"]
+wayland = []
+
+
 [dependencies]
 ash = "0.38"
 dashmap = "6.1.0"

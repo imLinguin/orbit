@@ -1,9 +1,13 @@
-mod instance;
 mod device;
-mod swapchain;
+mod instance;
 mod present;
+mod swapchain;
+#[cfg(feature = "wayland")]
+mod wayland;
 
-pub use instance::*;
 pub use device::*;
-pub use swapchain::*;
+pub use instance::*;
 pub use present::*;
+pub use swapchain::*;
+#[cfg(feature = "wayland")]
+pub use wayland::*;
