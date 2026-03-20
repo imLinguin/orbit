@@ -1,8 +1,8 @@
 use std::ffi::CStr;
 
+use crate::vulkan_layer::dispatch;
 use crate::vulkan_layer::structs::{LayerFunction, LayerInstanceCreateInfo};
 use crate::vulkan_layer::utils::get_chain_info;
-use crate::vulkan_layer::{dispatch, orbit_get_instance_proc_addr};
 use ash::vk;
 
 pub unsafe extern "system" fn orbit_create_instance(

@@ -25,6 +25,7 @@ type PFN_vkLayerDestroyDevice = unsafe extern "system" fn(
 
 #[repr(transparent)]
 pub struct NegotiateLayerStructType(pub i32);
+#[allow(dead_code)]
 impl NegotiateLayerStructType {
     pub const UNINITIALIZED: Self = Self(0);
     pub const INTERFACE_STRUCT: Self = Self(1);
@@ -43,6 +44,7 @@ pub struct NegotiateLayerInterface {
 #[repr(transparent)]
 #[derive(PartialEq, Eq, Clone, Copy)]
 pub struct LayerFunction(pub i32);
+#[allow(dead_code)]
 impl LayerFunction {
     pub const LAYER_LINK_INFO: Self = Self(0);
     pub const DATA_CALLBACK: Self = Self(1);
@@ -53,6 +55,7 @@ impl LayerFunction {
 #[repr(transparent)]
 #[derive(Clone, Copy)]
 pub struct LoaderFeatureFlags(pub i32);
+#[allow(dead_code)]
 impl LoaderFeatureFlags {
     pub const FEATURE_PHYSICAL_DEVICE_SORTING: Self = Self(0x00000001);
 }

@@ -62,9 +62,10 @@ pub unsafe extern "system" fn orbit_create_device(
         .expect("No ash instance for Vulkan instance");
 
     let ash_device = unsafe { ash::Device::load(ash_instance.fp_v1_0(), *p_device) };
+    let ash_swapchain_device = ash::khr::swapchain::Device::new(&ash_instance, &ash_device);
     let device_map =
         unsafe { &*dispatch::ASH_DEVICE_MAP.load(std::sync::atomic::Ordering::Acquire) };
-    device_map.insert(unsafe { *p_device }, ash_device);
+    device_map.insert(unsafe { *p_device }, (ash_device, ash_swapchain_device));
 
     vk::Result::SUCCESS
 }
@@ -78,7 +79,7 @@ pub unsafe extern "system" fn orbit_destroy_device(
     let ash_devices = unsafe { &*ASH_DEVICE_MAP.load(std::sync::atomic::Ordering::Acquire) };
     let ash_device = ash_devices.remove(&device);
 
-    let dev = if let Some(dev) = ash_device {
+    let (dev, _swapchain_dev) = if let Some(dev) = ash_device {
         dev.1
     } else {
         return;
