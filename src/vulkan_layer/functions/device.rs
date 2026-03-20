@@ -1,6 +1,9 @@
-use std::{ffi::CStr, sync::atomic::Ordering};
+use std::{
+    ffi::{CStr, c_void},
+    sync::atomic::Ordering,
+};
 
-use ash::vk;
+use ash::vk::{self, Handle};
 
 use crate::vulkan_layer::{
     dispatch::{self, ASH_DEVICE_MAP, PHYSICAL_DEVICE_TO_INSTANCE},
@@ -24,11 +27,18 @@ pub unsafe extern "system" fn orbit_create_device(
     let chain_info = unsafe {
         get_chain_info::<LayerDeviceCreateInfo>(&base_struct, LayerFunction::LAYER_LINK_INFO)
     };
+    let load_data_info = unsafe {
+        get_chain_info::<LayerDeviceCreateInfo>(&base_struct, LayerFunction::LOADER_DATA_CALLBACK)
+    };
 
     let Some(mut chain_info) = chain_info else {
         return vk::Result::ERROR_INITIALIZATION_FAILED;
     };
+    let Some(mut load_data_info) = load_data_info else {
+        return vk::Result::ERROR_INITIALIZATION_FAILED;
+    };
     let chain_info = unsafe { chain_info.as_mut() };
+    let load_data_info = unsafe { load_data_info.as_mut() };
     let layer_info = unsafe { chain_info.u.p_layer_info.read() };
 
     let fp_get_instance_proc_addr = layer_info
@@ -63,9 +73,63 @@ pub unsafe extern "system" fn orbit_create_device(
 
     let ash_device = unsafe { ash::Device::load(ash_instance.fp_v1_0(), *p_device) };
     let ash_swapchain_device = ash::khr::swapchain::Device::new(&ash_instance, &ash_device);
+
+    let createinfo = unsafe { p_create_info.read() };
+    let properties = unsafe { ash_instance.get_physical_device_queue_family_properties(gpu) };
+
+    let queue_create_infos = unsafe {
+        std::slice::from_raw_parts(
+            createinfo.p_queue_create_infos,
+            createinfo.queue_create_info_count as usize,
+        )
+    };
+
+    let mut queues = Vec::new();
+    let mut graphics_queue = std::mem::MaybeUninit::zeroed();
+    let queue_map =
+        unsafe { &*dispatch::QUEUE_DATA_MAP.load(std::sync::atomic::Ordering::Acquire) };
+    for queue_create_info in queue_create_infos {
+        for i in 0..queue_create_info.queue_count {
+            let queue = unsafe {
+                ash_device.get_device_queue(queue_create_info.queue_family_index, i as u32)
+            };
+
+            let _ = unsafe {
+                (load_data_info.u.pfn_set_device_loader_data)(
+                    *p_device,
+                    queue.as_raw() as usize as *const c_void,
+                )
+            };
+
+            let data = dispatch::QueueData {
+                device: unsafe { *p_device },
+                queue,
+                family_index: queue_create_info.queue_family_index,
+                queue_flags: properties
+                    .get(queue_create_info.queue_family_index as usize)
+                    .unwrap()
+                    .queue_flags,
+            };
+            if data.queue_flags.contains(vk::QueueFlags::GRAPHICS) {
+                graphics_queue.write(data.clone());
+            }
+
+            queue_map.insert(queue, data.clone());
+            queues.push(data.clone());
+        }
+    }
+
     let device_map =
         unsafe { &*dispatch::ASH_DEVICE_MAP.load(std::sync::atomic::Ordering::Acquire) };
-    device_map.insert(unsafe { *p_device }, (ash_device, ash_swapchain_device));
+    device_map.insert(
+        unsafe { *p_device },
+        dispatch::DeviceStateData {
+            ash_device,
+            ash_swapchain_device,
+            graphics_queue: unsafe { graphics_queue.assume_init() },
+            queues,
+        },
+    );
 
     vk::Result::SUCCESS
 }
@@ -79,12 +143,12 @@ pub unsafe extern "system" fn orbit_destroy_device(
     let ash_devices = unsafe { &*ASH_DEVICE_MAP.load(std::sync::atomic::Ordering::Acquire) };
     let ash_device = ash_devices.remove(&device);
 
-    let (dev, _swapchain_dev) = if let Some(dev) = ash_device {
+    let data = if let Some(dev) = ash_device {
         dev.1
     } else {
         return;
     };
-    unsafe { (dev.fp_v1_0().destroy_device)(device, p_allocator) };
+    unsafe { (data.ash_device.fp_v1_0().destroy_device)(device, p_allocator) };
 }
 
 const _: vk::PFN_vkDestroyDevice = orbit_destroy_device;

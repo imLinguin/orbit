@@ -47,7 +47,7 @@ pub struct LayerFunction(pub i32);
 #[allow(dead_code)]
 impl LayerFunction {
     pub const LAYER_LINK_INFO: Self = Self(0);
-    pub const DATA_CALLBACK: Self = Self(1);
+    pub const LOADER_DATA_CALLBACK: Self = Self(1);
     pub const LAYER_CREATE_DEVICE_CALLBACK: Self = Self(2);
     pub const LOADER_FEATURES: Self = Self(3);
 }

@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package heroic.overlay.render;
+
+message DRMPlane {
+    uint32 size = 1;
+    uint32 stride = 2;
+    uint32 offset = 3;
+}
+
+message DRMFrame {
+    uint32 modifier = 1;
+    repeated DRMPlane planes = 2;
+}
+
+message IOSurface {
+}
+
+message WinHandle {
+}
+
+message OverlayFrame {
+    uint32 frame_id = 1;
+    uint32 width = 2;
+    uint32 height = 3;
+    oneof surface {
+        DRMFrame drm = 5;
+        IOSurface ios = 6;
+        WinHandle win = 7;
+    }
+}
+
+message OverlayFrameConsumed {
+    uint32 frame_id = 1; 
+}

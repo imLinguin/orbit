@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package heroic.overlay.common;
+
+import "heroic.overlay.content.proto";
+import "heroic.overlay.render.proto";
+
+message Envelope {
+    oneof payload {
+        heroic.overlay.content.OverlayHide hide = 1;
+        heroic.overlay.render.OverlayFrame frame = 2;
+        heroic.overlay.render.OverlayFrameConsumed frame_consumed = 3;
+    }
+}

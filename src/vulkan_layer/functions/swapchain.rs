@@ -8,10 +8,10 @@ pub unsafe extern "system" fn orbit_create_swapchain_khr(
     p_swapchain: *mut vk::SwapchainKHR,
 ) -> vk::Result {
     let dev_map = unsafe { &*dispatch::ASH_DEVICE_MAP.load(std::sync::atomic::Ordering::Acquire) };
-    let (_ash_dev, swapchain_dev) = &*dev_map.get(&device).expect("The device wasnt in the map");
+    let data = &*dev_map.get(&device).expect("The device wasnt in the map");
 
     let result = unsafe {
-        (swapchain_dev.fp().create_swapchain_khr)(device, p_create_info, p_allocator, p_swapchain)
+        (data.ash_swapchain_device.fp().create_swapchain_khr)(device, p_create_info, p_allocator, p_swapchain)
     };
     if result != vk::Result::SUCCESS {
         return result;
@@ -34,9 +34,9 @@ pub unsafe extern "system" fn orbit_destroy_swapchain_khr(
     let Some(reference) = dev_map.get(&device) else {
         return;
     };
-    let (_ash_dev, swapchain_dev) = &*reference;
+    let data = &*reference;
 
-    unsafe { (swapchain_dev.fp().destroy_swapchain_khr)(device, p_swapchain, p_allocator) };
+    unsafe { (data.ash_swapchain_device.fp().destroy_swapchain_khr)(device, p_swapchain, p_allocator) };
 }
 
 const _: vk::PFN_vkDestroySwapchainKHR = orbit_destroy_swapchain_khr;

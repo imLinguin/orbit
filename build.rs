@@ -18,16 +18,18 @@ fn main() {
 
     // ── Vulkan implicit layer JSON ───────────────────────────────────────────
     write_layer_json(&layer_out, &manifest_dir);
+    proto_compilation();
 
-    // Tell Cargo to re-run this script if shaders change
-    println!("cargo:rerun-if-changed=shaders/shader.vert");
-    println!("cargo:rerun-if-changed=shaders/shader.frag");
     println!("cargo:rerun-if-changed=build.rs");
 }
 
 // ── Shader compilation ───────────────────────────────────────────────────────
 
 fn compile_shader(src_dir: &Path, out_dir: &Path, src_name: &str, out_name: &str) {
+    println!("cargo:rerun-if-env-changed=GLSLC");
+    println!("cargo:rerun-if-changed=shaders/shader.vert");
+    println!("cargo:rerun-if-changed=shaders/shader.frag");
+
     let src_path = src_dir.join(src_name);
     let out_path = out_dir.join(out_name);
 
@@ -48,8 +50,23 @@ fn compile_shader(src_dir: &Path, out_dir: &Path, src_name: &str, out_name: &str
     if !status.success() {
         panic!("glslc failed for {src_name} (exit code: {status})");
     }
+}
 
-    println!("cargo:warning=compiled {src_name} → {}", out_path.display());
+// ── Shader compilation ───────────────────────────────────────────────────────
+fn proto_compilation() {
+    println!("cargo:rerun-if-changed=proto/heroic.overlay.common.proto");
+    println!("cargo:rerun-if-changed=proto/heroic.overlay.content.proto");
+    println!("cargo:rerun-if-changed=proto/heroic.overlay.render.proto");
+
+    prost_build::compile_protos(
+        &[
+            "proto/heroic.overlay.common.proto",
+            "proto/heroic.overlay.content.proto",
+            "proto/heroic.overlay.render.proto",
+        ],
+        &["proto"],
+    )
+    .expect("Failed to compile protocols");
 }
 
 // ── Vulkan implicit layer JSON ───────────────────────────────────────────────
@@ -101,6 +118,4 @@ fn write_layer_json(layer_dir: &Path, manifest_dir: &Path) {
     let json_path = layer_dir.join("VK_LAYER_HEROIC_orbit.json");
     let pretty = serde_json::to_string_pretty(&layer_json).expect("failed to serialise layer JSON");
     fs::write(&json_path, pretty).expect("failed to write layer JSON");
-
-    println!("cargo:warning=wrote layer JSON → {}", json_path.display());
 }

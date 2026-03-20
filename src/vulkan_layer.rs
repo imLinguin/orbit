@@ -57,6 +57,7 @@ unsafe extern "system" fn orbit_get_device_proc_addr(
             b"vkDestroyDevice" => functions::orbit_destroy_device as _,
             b"vkCreateSwapchainKHR" => functions::orbit_create_swapchain_khr as _,
             b"vkDestroySwapchainKHR" => functions::orbit_destroy_swapchain_khr as _,
+            b"vkQueuePresentKHR" => functions::orbit_queue_present_khr as _,
             _ => break,
         };
         return unsafe { std::mem::transmute(pfn) };

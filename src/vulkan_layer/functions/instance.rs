@@ -85,6 +85,16 @@ pub unsafe extern "system" fn orbit_create_instance(
         );
     }
 
+    if dispatch::QUEUE_DATA_MAP
+        .load(std::sync::atomic::Ordering::Acquire)
+        .is_null()
+    {
+        dispatch::QUEUE_DATA_MAP.store(
+            Box::into_raw(Box::new(dashmap::DashMap::new())),
+            std::sync::atomic::Ordering::Release,
+        );
+    }
+
     let instance_map =
         unsafe { &*dispatch::ASH_INSTANCE_MAP.load(std::sync::atomic::Ordering::Acquire) };
     instance_map.insert(unsafe { *p_instance }, ash_instance);
